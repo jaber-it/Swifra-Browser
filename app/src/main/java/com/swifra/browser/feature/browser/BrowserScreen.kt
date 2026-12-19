@@ -233,6 +233,7 @@ fun BrowserScreen(
     var showMenuSheet by remember { mutableStateOf(false) }
     var showDetectedVideosSheet by remember { mutableStateOf(false) }
     var showExitDialog by remember { mutableStateOf(false) }
+    var pendingDuplicateVideo by remember { mutableStateOf<Triple<DetectedVideoUi, VideoQualityOption, DownloadDestination>?>(null) }
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
     var isBottomBarVisible by remember { mutableStateOf(true) }
     var isUrlOverlayOpen by remember { mutableStateOf(false) }
@@ -679,12 +680,17 @@ fun BrowserScreen(
                             if (activeVideo != null) {
                                 val bestQuality = activeVideo.qualities.firstOrNull()
                                 if (bestQuality != null) {
-                                    viewModel.startVideoDownload(
-                                        context = appContext,
-                                        video = activeVideo,
-                                        quality = bestQuality,
-                                        destination = DownloadDestination.PUBLIC_DOWNLOADS
-                                    )
+                                    val targetUrl = bestQuality.streamUrl.ifBlank { activeVideo.url }
+                                    if (viewModel.isDuplicateDownload(targetUrl)) {
+                                        pendingDuplicateVideo = Triple(activeVideo, bestQuality, DownloadDestination.PUBLIC_DOWNLOADS)
+                                    } else {
+                                        viewModel.startVideoDownload(
+                                            context = appContext,
+                                            video = activeVideo,
+                                            quality = bestQuality,
+                                            destination = DownloadDestination.PUBLIC_DOWNLOADS
+                                        )
+                                    }
                                 }
                             }
                         },
@@ -705,9 +711,9 @@ fun BrowserScreen(
                     }
                 }
 
-                // Spring-bouncing Floating Video Detected Pill (shows count when multiple sizes/files are detected)
+                // Spring-bouncing Floating Video Detected Pill (fast 150ms pop-in whenever playing video(s) are detected)
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = uiState.detectedVideos.size > 1 && !uiState.activeTab.isHome,
+                    visible = uiState.hasDetectedVideos && !uiState.activeTab.isHome,
                     enter = scaleIn(
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -896,6 +902,36 @@ fun BrowserScreen(
             onOpenSettings = { activeOverlay = ActiveOverlayScreen.CLOUD_SYNC },
             onExitApp = { activity?.finishAndRemoveTask() },
             onDismiss = { showMenuSheet = false }
+        )
+    }
+
+    pendingDuplicateVideo?.let { (dupVideo, dupQuality, dupDest) ->
+        AlertDialog(
+            onDismissRequest = { pendingDuplicateVideo = null },
+            title = { Text("Duplicate File Detected") },
+            text = {
+                Text("\"${dupVideo.title}\" is already in your Downloads list. Do you want to download it again?")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDuplicateVideo = null
+                        viewModel.startVideoDownload(
+                            context = appContext,
+                            video = dupVideo,
+                            quality = dupQuality,
+                            destination = dupDest
+                        )
+                    }
+                ) {
+                    Text("Download Again", color = AuroraCyan, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDuplicateVideo = null }) {
+                    Text("Cancel")
+                }
+            }
         )
     }
 
@@ -2058,6 +2094,9 @@ private fun SwifraWebViewContainer(
                         view: WebView?,
                         request: WebResourceRequest?
                     ): WebResourceResponse? {
+                        if (request != null) {
+                            jsBridge.inspectInterceptedRequest(request)
+                        }
                         return super.shouldInterceptRequest(view, request)
                     }
 

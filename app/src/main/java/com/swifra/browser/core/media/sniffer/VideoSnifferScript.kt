@@ -74,16 +74,17 @@ object VideoSnifferScript {
 
             var isVideoPlaying = false;
 
-            // 1. Only detect & report media when a video ACTUALLY starts playing
-            document.addEventListener('play', function(e) {
+            // 1. Detect & report immediately when a video plays or loads playable data
+            function onPlayTrigger(e) {
                 if (e.target && e.target.tagName === 'VIDEO') {
                     isVideoPlaying = true;
                     scanElement(e.target);
                 }
-            }, true);
-
-            document.addEventListener('playing', function(e) {
-                if (e.target && e.target.tagName === 'VIDEO') {
+            }
+            document.addEventListener('play', onPlayTrigger, true);
+            document.addEventListener('playing', onPlayTrigger, true);
+            document.addEventListener('timeupdate', function(e) {
+                if (!isVideoPlaying && e.target && e.target.tagName === 'VIDEO' && !e.target.paused) {
                     isVideoPlaying = true;
                     scanElement(e.target);
                 }

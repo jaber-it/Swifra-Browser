@@ -618,6 +618,13 @@ class BrowserViewModel @Inject constructor(
         _uiState.update { it.copy(findInPageQuery = query) }
     }
 
+    fun isDuplicateDownload(sourceUrl: String, fileName: String = ""): Boolean {
+        return _uiState.value.downloads.any { existing ->
+            existing.sourceUrl == sourceUrl ||
+                (fileName.isNotBlank() && existing.fileName.equals(fileName, ignoreCase = true))
+        }
+    }
+
     fun startVideoDownload(
         context: Context,
         video: DetectedVideoUi,
