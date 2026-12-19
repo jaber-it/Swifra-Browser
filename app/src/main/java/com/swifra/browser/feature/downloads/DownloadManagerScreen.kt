@@ -66,7 +66,12 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import com.swifra.browser.core.downloader.ExtractedThumbMeta
+import com.swifra.browser.core.downloader.VideoThumbnailExtractor
 import com.swifra.browser.feature.browser.DownloadDestination
 import com.swifra.browser.feature.browser.DownloadStatus
 import com.swifra.browser.feature.browser.DownloadTaskUi
@@ -366,7 +371,27 @@ private fun DownloadItemCard(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (task.thumbnailUrl.isNotBlank()) {
+                    val ctx = LocalContext.current
+                    var extractedThumb by remember(task.localPath) {
+                        mutableStateOf(
+                            if (task.localPath.isNotBlank()) VideoThumbnailExtractor.peek("${task.localPath}:${task.fileName}") else null
+                        )
+                    }
+                    LaunchedEffect(task.localPath, task.status) {
+                        if (task.localPath.isNotBlank() && extractedThumb?.image == null) {
+                            extractedThumb = VideoThumbnailExtractor.load(ctx, task.localPath, task.fileName)
+                        }
+                    }
+
+                    val thumbBmp = extractedThumb?.image
+                    if (thumbBmp != null) {
+                        Image(
+                            bitmap = thumbBmp,
+                            contentDescription = "Video thumbnail",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else if (task.thumbnailUrl.isNotBlank()) {
                         AsyncImage(
                             model = task.thumbnailUrl,
                             contentDescription = "Download thumbnail",

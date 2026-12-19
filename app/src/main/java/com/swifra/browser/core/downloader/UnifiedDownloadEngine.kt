@@ -181,16 +181,26 @@ class UnifiedDownloadEngine @Inject constructor(
         outputFile: File,
         onProgress: suspend (DownloadProgress) -> Unit
     ) {
-        val request = buildRequest(url, headers).get().build()
+        val existingBytes = if (outputFile.exists()) outputFile.length() else 0L
+        val reqBuilder = buildRequest(url, headers).get()
+        if (existingBytes > 0L) {
+            reqBuilder.header("Range", "bytes=$existingBytes-")
+        }
+        val request = reqBuilder.build()
         okHttpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 throw IllegalStateException("HTTP ${response.code} downloading $url")
             }
+            val isResumed = response.code == 206 && existingBytes > 0L
             val body = response.body ?: throw IllegalStateException("Empty body")
-            val total = if (knownLength > 0) knownLength else body.contentLength()
-            var downloaded = 0L
+            val total = when {
+                knownLength > 0 -> knownLength
+                isResumed && body.contentLength() > 0 -> existingBytes + body.contentLength()
+                else -> body.contentLength()
+            }
+            var downloaded = if (isResumed) existingBytes else 0L
 
-            FileOutputStream(outputFile).use { fos ->
+            FileOutputStream(outputFile, isResumed).use { fos ->
                 body.byteStream().use { input ->
                     val buffer = ByteArray(IO_BUFFER_SIZE)
                     var read: Int
@@ -277,7 +287,8 @@ class UnifiedDownloadEngine @Inject constructor(
             }
         jobs.awaitAll()
 
-        FileOutputStream(outputFile).use { fos ->
+        val rawConcat = if (initBytes == null) File(outputFile.parentFile, "raw_hls.ts") else outputFile
+        FileOutputStream(rawConcat).use { fos ->
             if (initBytes != null) {
                 fos.write(initBytes)
             }
@@ -286,6 +297,13 @@ class UnifiedDownloadEngine @Inject constructor(
                     segFile.inputStream().use { it.copyTo(fos) }
                 }
             }
+        }
+        if (initBytes == null) {
+            val remuxed = HlsTsToMp4Remuxer.remuxToMp4(rawConcat, outputFile)
+            if (!remuxed) {
+                rawConcat.copyTo(outputFile, overwrite = true)
+            }
+            rawConcat.delete()
         }
     }
 
