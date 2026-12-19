@@ -603,6 +603,9 @@ fun BrowserScreen(
                             desktopMode = uiState.desktopModeEnabled,
                             surfaceColorArgb = webViewSurfaceArgb,
                             onWebViewReady = { webViewRef = it },
+                            onPageStarted = {
+                                viewModel.clearDetectedVideos()
+                            },
                             onProgressChanged = viewModel::onPageProgressChanged,
                             onMetadataUpdated = viewModel::onPageMetadataUpdated,
                             onPageError = { msg, offline -> viewModel.onPageError(msg, offline) },
@@ -661,9 +664,50 @@ fun BrowserScreen(
                     )
                 }
 
-                // Spring-bouncing Floating Video Detected Pill
+                // UC-style floating middle-right Download icon when a video is actively playing in-page (auto-downloads)
                 androidx.compose.animation.AnimatedVisibility(
                     visible = uiState.hasDetectedVideos && !uiState.activeTab.isHome,
+                    enter = scaleIn() + fadeIn(),
+                    exit = scaleOut() + fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 14.dp)
+                ) {
+                    Surface(
+                        onClick = {
+                            val activeVideo = uiState.detectedVideos.firstOrNull()
+                            if (activeVideo != null) {
+                                val bestQuality = activeVideo.qualities.firstOrNull()
+                                if (bestQuality != null) {
+                                    viewModel.startVideoDownload(
+                                        context = appContext,
+                                        video = activeVideo,
+                                        quality = bestQuality,
+                                        destination = DownloadDestination.PUBLIC_DOWNLOADS
+                                    )
+                                }
+                            }
+                        },
+                        shape = CircleShape,
+                        color = ObsidianBg.copy(alpha = 0.82f),
+                        border = BorderStroke(1.5.dp, AuroraCyan),
+                        shadowElevation = 8.dp,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = "Download playing video",
+                                tint = AuroraCyan,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Spring-bouncing Floating Video Detected Pill (shows count when multiple sizes/files are detected)
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = uiState.detectedVideos.size > 1 && !uiState.activeTab.isHome,
                     enter = scaleIn(
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -772,15 +816,24 @@ fun BrowserScreen(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                // UC-style floating middle-right Download button on fullscreen browser video
+                // UC-style floating middle-right Download button on fullscreen browser video (auto-downloads active video)
                 Surface(
                     onClick = {
-                        webViewRef?.evaluateJavascript(VideoSnifferScript.VIDEO_SNIFFER_JS, null)
-                        if (uiState.detectedVideos.isNotEmpty()) {
-                            showDetectedVideosSheet = true
+                        val activeVideo = uiState.detectedVideos.firstOrNull()
+                        if (activeVideo != null) {
+                            val bestQuality = activeVideo.qualities.firstOrNull()
+                            if (bestQuality != null) {
+                                viewModel.startVideoDownload(
+                                    context = appContext,
+                                    video = activeVideo,
+                                    quality = bestQuality,
+                                    destination = DownloadDestination.PUBLIC_DOWNLOADS
+                                )
+                            }
                         } else {
+                            webViewRef?.evaluateJavascript(VideoSnifferScript.VIDEO_SNIFFER_JS, null)
                             coroutineScope.launch {
-                                snackbarHostState.showSnackbar("Scanning video stream...")
+                                snackbarHostState.showSnackbar("Play the video to start downloading")
                             }
                         }
                     },
@@ -1859,6 +1912,7 @@ private fun SwifraWebViewContainer(
     desktopMode: Boolean,
     surfaceColorArgb: Int,
     onWebViewReady: (WebView) -> Unit,
+    onPageStarted: () -> Unit,
     onProgressChanged: (Int) -> Unit,
     onMetadataUpdated: (String?, String?, Boolean, Boolean) -> Unit,
     onPageError: (String, Boolean) -> Unit,
@@ -1974,6 +2028,7 @@ private fun SwifraWebViewContainer(
                         if (!url.isNullOrBlank()) {
                             lastPageUrl = url
                         }
+                        mainHandler.post { onPageStarted() }
                         onProgressChanged(15)
                     }
 
@@ -2003,9 +2058,6 @@ private fun SwifraWebViewContainer(
                         view: WebView?,
                         request: WebResourceRequest?
                     ): WebResourceResponse? {
-                        if (request != null) {
-                            jsBridge.inspectInterceptedRequest(request)
-                        }
                         return super.shouldInterceptRequest(view, request)
                     }
 

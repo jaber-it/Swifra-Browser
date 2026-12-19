@@ -535,6 +535,10 @@ class BrowserViewModel @Inject constructor(
         persistOpenTabs()
     }
 
+    fun clearDetectedVideos() {
+        _uiState.update { it.copy(detectedVideos = emptyList()) }
+    }
+
     fun onVideoDetected(video: DetectedVideoUi) {
         var added = false
         _uiState.update { state ->

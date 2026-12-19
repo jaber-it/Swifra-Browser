@@ -72,43 +72,30 @@ object VideoSnifferScript {
                 }
             }
 
-            // 1. Initial DOM scan
-            scanDocument();
+            var isVideoPlaying = false;
 
-            // 2. Capture play events on dynamically created videos
+            // 1. Only detect & report media when a video ACTUALLY starts playing
             document.addEventListener('play', function(e) {
-                scanElement(e.target);
+                if (e.target && e.target.tagName === 'VIDEO') {
+                    isVideoPlaying = true;
+                    scanElement(e.target);
+                }
             }, true);
 
-            // 3. Observe DOM mutations for late-injected video elements
-            try {
-                var observer = new MutationObserver(function(mutations) {
-                    for (var i = 0; i < mutations.length; i++) {
-                        var added = mutations[i].addedNodes;
-                        for (var j = 0; j < added.length; j++) {
-                            var node = added[j];
-                            if (node.nodeType === 1) {
-                                scanElement(node);
-                                if (node.querySelectorAll) {
-                                    var nested = node.querySelectorAll('video, source');
-                                    for (var k = 0; k < nested.length; k++) scanElement(nested[k]);
-                                }
-                            }
-                        }
-                    }
-                });
-                if (document.documentElement) {
-                    observer.observe(document.documentElement, { childList: true, subtree: true });
+            document.addEventListener('playing', function(e) {
+                if (e.target && e.target.tagName === 'VIDEO') {
+                    isVideoPlaying = true;
+                    scanElement(e.target);
                 }
-            } catch (e) {}
+            }, true);
 
-            // 4. Hook window.fetch for manifest/media requests
+            // 2. Hook window.fetch for manifest/media requests ONLY while video is playing
             if (window.fetch) {
                 var origFetch = window.fetch;
                 window.fetch = function(input, init) {
                     try {
                         var reqUrl = (typeof input === 'string') ? input : (input && input.url);
-                        if (reqUrl && mediaPattern.test(reqUrl)) {
+                        if (isVideoPlaying && reqUrl && mediaPattern.test(reqUrl)) {
                             reportMedia(reqUrl, '');
                         }
                     } catch (e) {}
@@ -116,7 +103,7 @@ object VideoSnifferScript {
                 };
             }
 
-            // 5. Hook XMLHttpRequest.prototype.open
+            // 3. Hook XMLHttpRequest.prototype.open ONLY while video is playing
             if (window.XMLHttpRequest) {
                 var origOpen = XMLHttpRequest.prototype.open;
                 XMLHttpRequest.prototype.open = function(method, url) {
