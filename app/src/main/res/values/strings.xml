@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Swifra Browser</string>
+    <string name="download_channel_name">Downloads</string>
+    <string name="download_channel_description">Active file and media download notifications</string>
+    <string name="vault_biometric_title">Unlock Private Vault</string>
+    <string name="vault_biometric_subtitle">Verify your identity to access private media</string>
+</resources>
