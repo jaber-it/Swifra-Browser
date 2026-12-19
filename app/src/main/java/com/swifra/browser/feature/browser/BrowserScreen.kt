@@ -114,8 +114,14 @@ private enum class ActiveOverlayScreen {
 
 @Composable
 fun BrowserScreen(
+    initialUrl: String? = null,
     viewModel: BrowserViewModel = viewModel()
 ) {
+    LaunchedEffect(initialUrl) {
+        if (!initialUrl.isNullOrBlank()) {
+            viewModel.navigateTo(initialUrl)
+        }
+    }
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
@@ -327,7 +333,7 @@ fun BrowserScreen(
                 }
 
                 // Spring-bouncing Floating Video Detected Pill
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = uiState.hasDetectedVideos && !uiState.activeTab.isHome,
                     enter = scaleIn(
                         animationSpec = spring(
