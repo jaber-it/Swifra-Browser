@@ -98,7 +98,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -696,16 +698,16 @@ fun BrowserScreen(
                         },
                         shape = CircleShape,
                         color = ObsidianBg.copy(alpha = 0.82f),
-                        border = BorderStroke(1.5.dp, AuroraCyan),
-                        shadowElevation = 8.dp,
-                        modifier = Modifier.size(48.dp)
+                        border = BorderStroke(1.2.dp, AuroraCyan),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.Download,
                                 contentDescription = "Download playing video",
                                 tint = AuroraCyan,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -794,9 +796,18 @@ fun BrowserScreen(
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 8.dp)
-        )
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 62.dp)
+        ) { data ->
+            Snackbar(
+                snackbarData = data,
+                shape = RoundedCornerShape(14.dp),
+                containerColor = Color(0xFF131C31),
+                contentColor = Color(0xFFF1F5F9),
+                actionColor = AuroraCyan
+            )
+        }
 
         // Fullscreen HTML5 Custom Video View overlay (for embedded web players) with UC-style middle-right Download button
         customFullscreenView?.let { fsView ->
@@ -844,20 +855,20 @@ fun BrowserScreen(
                         }
                     },
                     shape = CircleShape,
-                    color = ObsidianBg.copy(alpha = 0.78f),
-                    border = BorderStroke(1.5.dp, AuroraCyan),
+                    color = ObsidianBg.copy(alpha = 0.82f),
+                    border = BorderStroke(1.2.dp, AuroraCyan),
                     shadowElevation = 6.dp,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(end = 16.dp)
-                        .size(48.dp)
+                        .padding(end = 14.dp)
+                        .size(38.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Download,
                             contentDescription = "Download video",
                             tint = AuroraCyan,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -908,6 +919,10 @@ fun BrowserScreen(
     pendingDuplicateVideo?.let { (dupVideo, dupQuality, dupDest) ->
         AlertDialog(
             onDismissRequest = { pendingDuplicateVideo = null },
+            containerColor = Color(0xFF131C31),
+            titleContentColor = Color(0xFFF1F5F9),
+            textContentColor = Color(0xFF94A3B8),
+            shape = RoundedCornerShape(18.dp),
             title = { Text("Duplicate File Detected") },
             text = {
                 Text("\"${dupVideo.title}\" is already in your Downloads list. Do you want to download it again?")
