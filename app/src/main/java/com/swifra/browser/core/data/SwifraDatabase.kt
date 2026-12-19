@@ -9,9 +9,10 @@ import androidx.room.RoomDatabase
         HistoryEntity::class,
         DownloadEntity::class,
         TabEntity::class,
-        PasswordEntity::class
+        PasswordEntity::class,
+        AddressEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class SwifraDatabase : RoomDatabase() {
@@ -20,6 +21,7 @@ abstract class SwifraDatabase : RoomDatabase() {
     abstract fun downloadDao(): DownloadDao
     abstract fun tabDao(): TabDao
     abstract fun passwordDao(): PasswordDao
+    abstract fun addressDao(): AddressDao
 
     companion object {
         const val DATABASE_NAME = "swifra_browser.db"

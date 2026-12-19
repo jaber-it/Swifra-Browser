@@ -20,6 +20,8 @@ data class DetectedMedia(
     val mimeType: String = "video/mp4",
     val qualityLabel: String = "Auto",
     val fileSizeBytes: Long = -1L,
+    val posterUrl: String = "",
+    val durationSeconds: Double = -1.0,
     val headers: Map<String, String> = emptyMap(),
     val pageUrl: String = "",
     val detectedAtMs: Long = System.currentTimeMillis()

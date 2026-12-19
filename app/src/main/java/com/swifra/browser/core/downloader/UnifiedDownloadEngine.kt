@@ -47,8 +47,11 @@ class UnifiedDownloadEngine @Inject constructor(
 ) {
 
     companion object {
-        private const val MAX_CONCURRENT_CONNECTIONS = 4
-        private const val MIN_MULTIPART_BYTES = 2L * 1024L * 1024L // 2 MB
+        private const val MAX_CONCURRENT_CONNECTIONS = 6
+        private const val MIN_MULTIPART_BYTES = 512L * 1024L // 512 KB
+        private const val IO_BUFFER_SIZE = 64 * 1024 // 64 KB
+        private const val DEFAULT_CHROME_UA =
+            "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
     }
 
     suspend fun download(
@@ -156,7 +159,7 @@ class UnifiedDownloadEngine @Inject constructor(
 
                         RandomAccessFile(outputFile, "rw").use { raf ->
                             raf.seek(start)
-                            val buffer = ByteArray(16 * 1024)
+                            val buffer = ByteArray(IO_BUFFER_SIZE)
                             var bytesRead: Int
                             while (bodyStream.read(buffer).also { bytesRead = it } != -1) {
                                 raf.write(buffer, 0, bytesRead)
@@ -189,7 +192,7 @@ class UnifiedDownloadEngine @Inject constructor(
 
             FileOutputStream(outputFile).use { fos ->
                 body.byteStream().use { input ->
-                    val buffer = ByteArray(16 * 1024)
+                    val buffer = ByteArray(IO_BUFFER_SIZE)
                     var read: Int
                     while (input.read(buffer).also { read = it } != -1) {
                         fos.write(buffer, 0, read)
@@ -343,11 +346,17 @@ class UnifiedDownloadEngine @Inject constructor(
 
     private fun buildRequest(url: String, headers: Map<String, String>): Request.Builder {
         val builder = Request.Builder().url(url)
+        var hasUa = false
+        var hasAccept = false
         headers.forEach { (k, v) ->
             if (k.isNotBlank() && v.isNotBlank()) {
                 builder.header(k, v)
+                if (k.equals("User-Agent", ignoreCase = true)) hasUa = true
+                if (k.equals("Accept", ignoreCase = true)) hasAccept = true
             }
         }
+        if (!hasUa) builder.header("User-Agent", DEFAULT_CHROME_UA)
+        if (!hasAccept) builder.header("Accept", "*/*")
         return builder
     }
 

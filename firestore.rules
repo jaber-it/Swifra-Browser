@@ -1,0 +1,91 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures
+// for Swifra Browser's Zero-Knowledge E2EE Cloud Sync:
+//
+// Collection: /users/{userId}/sync
+// Document ID: snapshot (exact literal document ID; all other docIds denied)
+// Fields:
+//   - ciphertext: string (required, length 1..900000) - Base64/encoded E2EE payload
+//   - iv:         string (required, length 1..128)    - Initialization vector
+//   - salt:       string (required, length 1..128)    - Key derivation salt
+//   - version:    int    (required, range 1..100)     - Sync schema/crypto version
+//   - updatedAt:  timestamp | int (required)          - Last sync update timestamp
+//
+// All other collections, subcollections, and documents are denied by default.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the user-scoped path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that all required fields are present
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate string type and inclusive length bounds
+    function isValidString(value, minLen, maxLen) {
+      return value is string &&
+             value.size() >= minLen &&
+             value.size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidSyncSnapshot(data) {
+      let allowedFields = ['ciphertext', 'iv', 'salt', 'version', 'updatedAt'];
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(allowedFields) &&
+             isValidString(data.ciphertext, 1, 900000) &&
+             isValidString(data.iv, 1, 128) &&
+             isValidString(data.salt, 1, 128) &&
+             data.version is int &&
+             data.version >= 1 &&
+             data.version <= 100 &&
+             (data.updatedAt is timestamp || data.updatedAt is int);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Zero-Knowledge E2EE Cloud Sync snapshot (strictly owner-only)
+    match /users/{userId}/sync/snapshot {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidSyncSnapshot(request.resource.data);
+      allow update: if isOwner(userId) && isValidSyncSnapshot(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

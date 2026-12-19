@@ -72,3 +72,16 @@ data class PasswordEntity(
     val ivBase64: String,
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "addresses")
+data class AddressEntity(
+    @PrimaryKey val id: String,
+    val label: String = "Home",
+    val fullName: String,
+    val street: String,
+    val city: String,
+    val postalCode: String,
+    val country: String,
+    val phone: String = "",
+    val updatedAt: Long = System.currentTimeMillis()
+)

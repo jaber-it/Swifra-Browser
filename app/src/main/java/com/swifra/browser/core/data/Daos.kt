@@ -126,3 +126,15 @@ interface PasswordDao {
     @Query("DELETE FROM passwords WHERE id = :id")
     suspend fun deleteById(id: String)
 }
+
+@Dao
+interface AddressDao {
+    @Query("SELECT * FROM addresses ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<AddressEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(address: AddressEntity)
+
+    @Query("DELETE FROM addresses WHERE id = :id")
+    suspend fun deleteById(id: String)
+}

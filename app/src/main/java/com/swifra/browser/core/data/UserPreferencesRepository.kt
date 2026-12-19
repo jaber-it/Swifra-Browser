@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -58,6 +59,7 @@ class UserPreferencesRepository @Inject constructor(
         val SYNC_TABS = booleanPreferencesKey("sync_tabs")
         val SYNC_SETTINGS = booleanPreferencesKey("sync_settings")
         val SYNC_PASSWORDS = booleanPreferencesKey("sync_passwords")
+        val SAVED_TABS_JSON = stringPreferencesKey("saved_tabs_json")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.swifraDataStore.data.map { prefs ->
@@ -111,5 +113,12 @@ class UserPreferencesRepository @Inject constructor(
             settings?.let { prefs[Keys.SYNC_SETTINGS] = it }
             passwords?.let { prefs[Keys.SYNC_PASSWORDS] = it }
         }
+    }
+
+    suspend fun getSavedTabsJson(): String? =
+        context.swifraDataStore.data.first()[Keys.SAVED_TABS_JSON]
+
+    suspend fun saveTabsJson(json: String) {
+        context.swifraDataStore.edit { it[Keys.SAVED_TABS_JSON] = json }
     }
 }

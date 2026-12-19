@@ -6,6 +6,11 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
+
 android {
     namespace = "com.swifra.browser"
     compileSdk = 35
@@ -128,9 +133,14 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.datastore.preferences)
 
-    // Firebase (BOM)
+    // Firebase (Spark Plan Free Tier via BOM)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.analytics.ktx)
+    implementation(libs.firebase.auth.ktx)
+    implementation(libs.firebase.firestore.ktx)
+    implementation(libs.firebase.crashlytics.ktx)
+    implementation(libs.firebase.config.ktx)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     // Lottie, Coil, Coroutines
     implementation(libs.lottie.compose)

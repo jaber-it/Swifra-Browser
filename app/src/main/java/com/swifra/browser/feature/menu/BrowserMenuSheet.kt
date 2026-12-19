@@ -22,8 +22,11 @@ import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FindInPage
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,6 +50,7 @@ import androidx.compose.ui.unit.dp
 
 private val AuroraCyan = Color(0xFF22D3EE)
 private val EmeraldSafe = Color(0xFF10B981)
+private val RoseDestructive = Color(0xFFF43F5E)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,6 +62,8 @@ fun BrowserMenuSheet(
     amoledDarkEnabled: Boolean,
     onOpenBookmarks: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenPasswords: () -> Unit,
+    onOpenAddresses: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenPrivateVault: () -> Unit,
     onOpenCloudSync: () -> Unit,
@@ -68,6 +74,7 @@ fun BrowserMenuSheet(
     onFindInPage: () -> Unit,
     onSavePdf: () -> Unit,
     onOpenSettings: () -> Unit,
+    onExitApp: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -203,21 +210,27 @@ fun BrowserMenuSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             Spacer(Modifier.height(12.dp))
 
-            // Row 3: Page Utilities & Settings
+            // Row 3: Autofill & Page Utilities
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 MenuTile(
-                    icon = Icons.Rounded.FindInPage,
-                    label = "Find",
-                    onClick = { onDismiss(); onFindInPage() },
+                    icon = Icons.Rounded.Key,
+                    label = "Passwords",
+                    onClick = { onDismiss(); onOpenPasswords() },
                     modifier = Modifier.weight(1f)
                 )
                 MenuTile(
-                    icon = Icons.Rounded.PictureAsPdf,
-                    label = "Save PDF",
-                    onClick = { onDismiss(); onSavePdf() },
+                    icon = Icons.Rounded.LocationOn,
+                    label = "Addresses",
+                    onClick = { onDismiss(); onOpenAddresses() },
+                    modifier = Modifier.weight(1f)
+                )
+                MenuTile(
+                    icon = Icons.Rounded.FindInPage,
+                    label = "Find",
+                    onClick = { onDismiss(); onFindInPage() },
                     modifier = Modifier.weight(1f)
                 )
                 MenuTile(
@@ -226,7 +239,13 @@ fun BrowserMenuSheet(
                     onClick = { onDismiss(); onOpenSettings() },
                     modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.weight(1f))
+                MenuTile(
+                    icon = Icons.Rounded.PowerSettingsNew,
+                    label = "Exit",
+                    tintOverride = RoseDestructive,
+                    onClick = { onDismiss(); onExitApp() },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
@@ -237,9 +256,16 @@ private fun MenuTile(
     icon: ImageVector,
     label: String,
     isActive: Boolean = false,
+    tintOverride: Color? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val activeTint = tintOverride ?: if (isActive) AuroraCyan else MaterialTheme.colorScheme.onSurface
+    val containerColor = when {
+        tintOverride != null -> tintOverride.copy(alpha = 0.16f)
+        isActive -> AuroraCyan.copy(alpha = 0.2f)
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
@@ -251,8 +277,7 @@ private fun MenuTile(
             modifier = Modifier
                 .size(44.dp)
                 .background(
-                    color = if (isActive) AuroraCyan.copy(alpha = 0.2f)
-                    else MaterialTheme.colorScheme.surfaceVariant,
+                    color = containerColor,
                     shape = CircleShape
                 ),
             contentAlignment = Alignment.Center
@@ -260,7 +285,7 @@ private fun MenuTile(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (isActive) AuroraCyan else MaterialTheme.colorScheme.onSurface,
+                tint = activeTint,
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -268,8 +293,8 @@ private fun MenuTile(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = if (isActive) AuroraCyan else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+            color = tintOverride ?: if (isActive) AuroraCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (isActive || tintOverride != null) FontWeight.SemiBold else FontWeight.Medium,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

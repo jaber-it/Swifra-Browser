@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Sync
@@ -67,6 +68,7 @@ fun CloudSyncScreen(
     onToggleSettings: (Boolean) -> Unit,
     onTogglePasswords: (Boolean) -> Unit,
     onTriggerSync: () -> Unit,
+    onRestoreBackup: () -> Unit,
     onDeleteAccount: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -269,6 +271,22 @@ fun CloudSyncScreen(
                                 Text("Derive Key & Enable E2EE Sync")
                             }
                         }
+                    }
+                }
+
+                // Restore Encrypted Backup Button
+                if (syncState.hasPassphraseConfigured) {
+                    OutlinedButton(
+                        onClick = onRestoreBackup,
+                        enabled = !syncState.isSyncing,
+                        modifier = Modifier.fillMaxWidth(),
+                        border = BorderStroke(1.dp, AuroraCyan.copy(alpha = 0.65f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AuroraCyan),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Restore Backup", fontWeight = FontWeight.SemiBold)
                     }
                 }
 

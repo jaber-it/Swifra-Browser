@@ -3,6 +3,7 @@ package com.swifra.browser.core.data.di
 import android.content.Context
 import androidx.room.Room
 import com.swifra.browser.core.adblock.AdBlockEngine
+import com.swifra.browser.core.data.AddressDao
 import com.swifra.browser.core.data.BookmarkDao
 import com.swifra.browser.core.data.DownloadDao
 import com.swifra.browser.core.data.HistoryDao
@@ -49,6 +50,9 @@ object CoreModule {
 
     @Provides
     fun providePasswordDao(db: SwifraDatabase): PasswordDao = db.passwordDao()
+
+    @Provides
+    fun provideAddressDao(db: SwifraDatabase): AddressDao = db.addressDao()
 
     @Provides
     @Singleton

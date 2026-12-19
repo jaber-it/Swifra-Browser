@@ -1,49 +1,47 @@
 package com.swifra.browser.feature.downloads
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.swifra.browser.feature.browser.DetectedVideoUi
 import com.swifra.browser.feature.browser.DownloadDestination
 import com.swifra.browser.feature.browser.VideoQualityOption
@@ -70,8 +68,8 @@ fun DetectedVideosSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp)
+                .padding(horizontal = 14.dp)
+                .padding(bottom = 20.dp)
         ) {
             Text(
                 text = "Detected Videos (${videos.size})",
@@ -79,19 +77,19 @@ fun DetectedVideosSheet(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Choose quality & destination. DRM-protected and restricted sites are automatically skipped.",
+                text = "Tap Play, Download, or Vault to save.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
 
             if (videos.isEmpty()) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(140.dp),
-                    shape = RoundedCornerShape(18.dp),
+                        .height(110.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                 ) {
                     Column(
@@ -102,27 +100,33 @@ fun DetectedVideosSheet(
                             imageVector = Icons.Rounded.Movie,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(26.dp)
                         )
-                        Spacer(Modifier.height(8.dp))
-                        Text("No downloadable videos detected on this page")
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "No downloadable videos detected on this page",
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
             } else {
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(videos, key = { it.id }) { video ->
-                        DetectedVideoCard(
+                        val defaultQuality = video.qualities.firstOrNull()
+                            ?: VideoQualityOption("Original", "Direct", "Video", video.url)
+                        RichDetectedVideoRow(
                             video = video,
-                            onDownload = { quality, destination ->
-                                onDownload(video, quality, destination)
-                                onDismiss()
-                            },
-                            onPlayPreview = {
+                            quality = defaultQuality,
+                            onPlay = {
                                 onDismiss()
                                 onPlayPreview(video)
+                            },
+                            onDownload = { destination ->
+                                onDownload(video, defaultQuality, destination)
+                                onDismiss()
                             }
                         )
                     }
@@ -133,104 +137,141 @@ fun DetectedVideosSheet(
 }
 
 @Composable
-private fun DetectedVideoCard(
+private fun RichDetectedVideoRow(
     video: DetectedVideoUi,
-    onDownload: (VideoQualityOption, DownloadDestination) -> Unit,
-    onPlayPreview: () -> Unit
+    quality: VideoQualityOption,
+    onPlay: () -> Unit,
+    onDownload: (DownloadDestination) -> Unit
 ) {
-    var selectedQuality by remember(video.id) {
-        mutableStateOf(video.qualities.first())
-    }
-
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Thumbnail preview frame (poster image via Coil or styled video frame)
+            Box(
+                modifier = Modifier
+                    .width(64.dp)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF0F172A), Color(0xFF1E293B))
+                        )
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = video.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                if (video.posterUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = video.posterUrl,
+                        contentDescription = "Video thumbnail",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
-                    Text(
-                        text = "${if (video.isHls) "HLS Stream" else video.mimeType.uppercase()} • ${video.durationLabel} • ${selectedQuality.estimatedSize}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Movie,
+                        contentDescription = null,
+                        tint = AuroraCyan.copy(alpha = 0.85f),
+                        modifier = Modifier.size(22.dp)
                     )
                 }
-                IconButton(onClick = onPlayPreview) {
+                if (video.durationLabel.isNotBlank() && video.durationLabel != "Video") {
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.72f),
+                        shape = RoundedCornerShape(4.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(3.dp)
+                    ) {
+                        Text(
+                            text = video.durationLabel,
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.width(10.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = video.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                val formatLabel = if (video.isHls) "HLS" else video.mimeType.substringAfter("/", "MP4").uppercase()
+                val sizePart = video.fileSizeLabel.ifBlank { quality.estimatedSize }
+                val metaParts = listOf(formatLabel, sizePart, video.durationLabel)
+                    .filter { it.isNotBlank() && it != "Video" }
+                    .distinct()
+                    .joinToString(" • ")
+                Text(
+                    text = metaParts.ifBlank { "$formatLabel • ${quality.label}" },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(Modifier.width(4.dp))
+
+            IconButton(
+                onClick = onPlay,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(AuroraCyan.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = "Preview video",
-                        tint = AuroraCyan
+                        tint = AuroraCyan,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
-
-            // Quality & Format selector chips
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(video.qualities) { option ->
-                    val isSelected = option.label == selectedQuality.label
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { selectedQuality = option },
-                        label = {
-                            Text(
-                                text = "${option.label} (${option.estimatedSize})",
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AuroraCyan.copy(alpha = 0.2f),
-                            selectedLabelColor = AuroraCyan
-                        )
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Dual destination buttons: Save to Downloads vs Save to Private Vault
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            IconButton(
+                onClick = { onDownload(DownloadDestination.PUBLIC_DOWNLOADS) },
+                modifier = Modifier.size(36.dp)
             ) {
-                Button(
-                    onClick = { onDownload(selectedQuality, DownloadDestination.PUBLIC_DOWNLOADS) },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AuroraCyan,
-                        contentColor = Color(0xFF090D16)
-                    ),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Downloads", fontWeight = FontWeight.Bold)
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Download,
+                    contentDescription = "Download video",
+                    tint = AuroraCyan,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
 
-                OutlinedButton(
-                    onClick = { onDownload(selectedQuality, DownloadDestination.PRIVATE_VAULT) },
-                    modifier = Modifier.weight(1f),
-                    border = BorderStroke(1.dp, VaultAmber.copy(alpha = 0.7f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = VaultAmber),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Private Vault", fontWeight = FontWeight.SemiBold)
-                }
+            IconButton(
+                onClick = { onDownload(DownloadDestination.PRIVATE_VAULT) },
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Lock,
+                    contentDescription = "Save to Private Vault",
+                    tint = VaultAmber,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }

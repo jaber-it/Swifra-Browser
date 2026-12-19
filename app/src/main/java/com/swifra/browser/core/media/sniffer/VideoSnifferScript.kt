@@ -19,19 +19,28 @@ object VideoSnifferScript {
             var mediaPattern = /\.(mp4|m3u8|webm|mpd)(\?.*|#.*)?$/i;
             var seenUrls = new Set();
 
-            function reportMedia(url, mime) {
+            function reportMedia(url, mime, poster, duration) {
                 if (!url || typeof url !== 'string') return;
                 if (url.startsWith('blob:') || url.startsWith('data:')) return;
                 try {
                     var resolved = new URL(url, window.location.href).href;
                     if (seenUrls.has(resolved)) return;
                     seenUrls.add(resolved);
+                    var resolvedPoster = '';
+                    if (poster && typeof poster === 'string') {
+                        try { resolvedPoster = new URL(poster, window.location.href).href; } catch (e) {}
+                    }
+                    var dur = (typeof duration === 'number' && isFinite(duration) && duration > 0) ? duration : -1;
+                    var nameFromUrl = resolved.split('/').pop().split('?')[0].split('#')[0];
+                    var title = document.title || nameFromUrl || 'Video';
                     if (window.$JS_BRIDGE_NAME && window.$JS_BRIDGE_NAME.onMediaDetected) {
                         window.$JS_BRIDGE_NAME.onMediaDetected(
                             resolved,
-                            document.title || 'Video',
+                            title,
                             mime || '',
-                            window.location.href
+                            window.location.href,
+                            resolvedPoster,
+                            dur
                         );
                     }
                 } catch (e) {}
@@ -40,14 +49,19 @@ object VideoSnifferScript {
             function scanElement(el) {
                 if (!el) return;
                 if (el.tagName === 'VIDEO') {
-                    if (el.currentSrc) reportMedia(el.currentSrc, 'video/mp4');
-                    if (el.src) reportMedia(el.src, 'video/mp4');
+                    var poster = el.poster || '';
+                    var dur = (typeof el.duration === 'number' && isFinite(el.duration)) ? el.duration : -1;
+                    if (el.currentSrc) reportMedia(el.currentSrc, 'video/mp4', poster, dur);
+                    if (el.src) reportMedia(el.src, 'video/mp4', poster, dur);
                     var sources = el.querySelectorAll('source');
                     for (var i = 0; i < sources.length; i++) {
-                        if (sources[i].src) reportMedia(sources[i].src, sources[i].type || 'video/mp4');
+                        if (sources[i].src) reportMedia(sources[i].src, sources[i].type || 'video/mp4', poster, dur);
                     }
                 } else if (el.tagName === 'SOURCE' && el.src) {
-                    reportMedia(el.src, el.type || 'video/mp4');
+                    var parentVid = el.closest ? el.closest('video') : el.parentElement;
+                    var pPoster = (parentVid && parentVid.poster) ? parentVid.poster : '';
+                    var pDur = (parentVid && typeof parentVid.duration === 'number' && isFinite(parentVid.duration)) ? parentVid.duration : -1;
+                    reportMedia(el.src, el.type || 'video/mp4', pPoster, pDur);
                 }
             }
 

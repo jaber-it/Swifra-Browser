@@ -27,7 +27,14 @@ class SwifraJsBridge(
     )
 
     @JavascriptInterface
-    fun onMediaDetected(url: String?, title: String?, mimeType: String?, pageUrl: String?) {
+    fun onMediaDetected(
+        url: String?,
+        title: String?,
+        mimeType: String?,
+        pageUrl: String?,
+        posterUrl: String?,
+        durationSeconds: Double
+    ) {
         if (url.isNullOrBlank()) return
         val resolvedPageUrl = pageUrl.orEmpty().ifBlank { currentPageUrlProvider() }
         if (DomainBlocklist.isBlocked(url, resolvedPageUrl)) return
@@ -41,6 +48,8 @@ class SwifraJsBridge(
             title = title.orEmpty().ifBlank { currentPageTitleProvider().ifBlank { "Video" } },
             format = format,
             mimeType = mimeType.orEmpty().ifBlank { defaultMimeFor(format) },
+            posterUrl = posterUrl.orEmpty(),
+            durationSeconds = durationSeconds,
             headers = headers,
             pageUrl = resolvedPageUrl
         )

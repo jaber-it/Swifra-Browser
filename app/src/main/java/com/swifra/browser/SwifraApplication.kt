@@ -6,6 +6,9 @@ import android.app.NotificationManager
 import android.os.Build
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.google.firebase.FirebaseApp
+import com.google.firebase.analytics.FirebaseAnalytics
+import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -23,6 +26,16 @@ class SwifraApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannels()
+        initFirebaseIfConfigured()
+    }
+
+    private fun initFirebaseIfConfigured() {
+        runCatching {
+            if (FirebaseApp.getApps(this).isNotEmpty()) {
+                FirebaseAnalytics.getInstance(this)
+                FirebaseRemoteConfig.getInstance().fetchAndActivate()
+            }
+        }
     }
 
     private fun createNotificationChannels() {

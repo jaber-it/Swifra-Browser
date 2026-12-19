@@ -3,9 +3,18 @@ package com.swifra.browser.feature.player
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.util.Rational
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.io.File
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,16 +29,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Pause
@@ -61,6 +75,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -80,15 +95,44 @@ private val SpeedOptions = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
 fun SwifraVideoPlayerScreen(
     title: String,
     mediaUri: String,
+    onDownload: (() -> Unit)? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val activity = context as? Activity
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    var isLandscapeFullscreen by remember { mutableStateOf(false) }
+
+    // True immersive fullscreen: hide system status & navigation bars on enter, restore on exit
+    DisposableEffect(activity, view) {
+        val window = activity?.window
+        val controller = if (window != null) {
+            WindowCompat.getInsetsController(window, view).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+        } else null
+        onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
 
     val exoPlayer = remember(mediaUri) {
+        val resolvedUri = if (
+            mediaUri.startsWith("http://") ||
+            mediaUri.startsWith("https://") ||
+            mediaUri.startsWith("content://") ||
+            mediaUri.startsWith("file://")
+        ) {
+            Uri.parse(mediaUri)
+        } else {
+            Uri.fromFile(File(mediaUri))
+        }
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(mediaUri))
+            setMediaItem(MediaItem.fromUri(resolvedUri))
             prepare()
             playWhenReady = true
         }
@@ -104,14 +148,25 @@ fun SwifraVideoPlayerScreen(
     var gestureHudText by remember { mutableStateOf<String?>(null) }
     var brightnessLevel by remember { mutableFloatStateOf(0.65f) }
 
-    DisposableEffect(exoPlayer) {
+    DisposableEffect(exoPlayer, lifecycleOwner) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
             }
         }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                    activity?.isInPictureInPictureMode == true
+                if (!inPip) {
+                    exoPlayer.pause()
+                }
+            }
+        }
         exoPlayer.addListener(listener)
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             exoPlayer.removeListener(listener)
             exoPlayer.release()
         }
@@ -251,7 +306,8 @@ fun SwifraVideoPlayerScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.TopCenter)
-                            .padding(horizontal = 12.dp, vertical = 16.dp),
+                            .statusBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(onClick = onBack) {
@@ -311,6 +367,23 @@ fun SwifraVideoPlayerScreen(
                         IconButton(onClick = { isLocked = true }) {
                             Icon(Icons.Rounded.LockOpen, contentDescription = "Lock screen", tint = Color.White)
                         }
+                        // Fullscreen / Rotate toggle
+                        IconButton(
+                            onClick = {
+                                isLandscapeFullscreen = !isLandscapeFullscreen
+                                activity?.requestedOrientation = if (isLandscapeFullscreen) {
+                                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                } else {
+                                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = if (isLandscapeFullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                                contentDescription = if (isLandscapeFullscreen) "Exit Fullscreen" else "Fullscreen Rotate",
+                                tint = AuroraCyan
+                            )
+                        }
                     }
 
                     // Center Transport Controls
@@ -354,12 +427,35 @@ fun SwifraVideoPlayerScreen(
                         }
                     }
 
+                    // Floating Download Button on middle-right side of video player
+                    if (onDownload != null && (mediaUri.startsWith("http://") || mediaUri.startsWith("https://"))) {
+                        IconButton(
+                            onClick = {
+                                onDownload()
+                                gestureHudText = "Downloading video..."
+                            },
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 16.dp)
+                                .size(48.dp)
+                                .background(Color.Black.copy(alpha = 0.62f), CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = "Download video",
+                                tint = AuroraCyan,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+
                     // Bottom Scrubber
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.BottomCenter)
-                            .padding(horizontal = 16.dp, vertical = 20.dp)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 16.dp)
                     ) {
                         Slider(
                             value = (currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f),
