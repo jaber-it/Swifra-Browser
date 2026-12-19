@@ -1874,6 +1874,7 @@ private fun SwifraWebViewContainer(
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 
     var lastRequestedUrl by remember { mutableStateOf("") }
+    var lastPageUrl by remember { mutableStateOf(url) }
     var lastDesktopMode by remember { mutableStateOf(desktopMode) }
 
     AndroidView(
@@ -1896,7 +1897,6 @@ private fun SwifraWebViewContainer(
                 CookieManager.getInstance().setAcceptCookie(true)
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
-                var lastPageUrl = url
                 var lastPageTitle = ""
                 val defaultUa = settings.userAgentString.orEmpty()
 
@@ -1973,7 +1973,6 @@ private fun SwifraWebViewContainer(
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                         if (!url.isNullOrBlank()) {
                             lastPageUrl = url
-                            lastRequestedUrl = url
                         }
                         onProgressChanged(15)
                     }
@@ -1982,14 +1981,12 @@ private fun SwifraWebViewContainer(
                         super.doUpdateVisitedHistory(view, url, isReload)
                         if (!url.isNullOrBlank()) {
                             lastPageUrl = url
-                            lastRequestedUrl = url
                         }
                     }
 
                     override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                         if (!finishedUrl.isNullOrBlank()) {
                             lastPageUrl = finishedUrl
-                            lastRequestedUrl = finishedUrl
                         }
                         if (!view?.title.isNullOrBlank()) lastPageTitle = view?.title.orEmpty()
                         onProgressChanged(100)
@@ -2041,11 +2038,13 @@ private fun SwifraWebViewContainer(
                 lastDesktopMode = desktopMode
                 webView.settings.userAgentString = if (desktopMode) desktopChromeUa else mobileChromeUa
             }
-            if (url.isNotBlank() && url != lastRequestedUrl) {
+            if (url.isNotBlank() && url != lastRequestedUrl && url != lastPageUrl) {
                 lastRequestedUrl = url
                 if (webView.url != url) {
                     webView.loadUrl(url)
                 }
+            } else if (url == lastPageUrl) {
+                lastRequestedUrl = url
             }
         },
         modifier = Modifier.fillMaxSize()

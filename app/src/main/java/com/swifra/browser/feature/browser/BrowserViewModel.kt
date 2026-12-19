@@ -185,7 +185,7 @@ data class BrowserUiState(
 }
 
 private fun defaultSpeedDial(): List<SpeedDialItem> = listOf(
-    SpeedDialItem("sd_1", "DuckDuckGo", "https://duckduckgo.com", "D", 0xFFDE5833),
+    SpeedDialItem("sd_1", "Google", "https://www.google.com", "G", 0xFF4285F4),
     SpeedDialItem("sd_2", "Wikipedia", "https://en.wikipedia.org", "W", 0xFF3366CC),
     SpeedDialItem("sd_3", "GitHub", "https://github.com", "G", 0xFF6366F1),
     SpeedDialItem("sd_4", "MDN Docs", "https://developer.mozilla.org", "M", 0xFF0EA5E9),
@@ -1430,7 +1430,7 @@ class BrowserViewModel @Inject constructor(
         return when {
             lower.startsWith("http://") || lower.startsWith("https://") -> input
             input.contains(".") && !input.contains(" ") -> "https://$input"
-            else -> "https://duckduckgo.com/?q=${input.replace(" ", "+")}"
+            else -> "https://www.google.com/search?q=${android.net.Uri.encode(input)}"
         }
     }
 }
